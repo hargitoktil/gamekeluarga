@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <link rel="icon" href="data:," />
+  <title>🔒 Masuk — Petualangan Keluarga GovAIKU</title>
+  <!-- Halaman login versi online. Isi game ada di app.bin (terenkripsi AES-256-GCM).
+       Kuncinya hanya bisa dibuka dengan username + password yang benar (PBKDF2-SHA256).
+       Dibuat otomatis oleh scripts/protect.mjs — jangan diedit manual. -->
+  <style id="gk-style">
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh; display: grid; place-items: center; padding: 20px;
+      font-family: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+      color: #262046;
+      background:
+        radial-gradient(1200px 600px at 10% -10%, #ffe1f0 0%, transparent 60%),
+        radial-gradient(1000px 600px at 110% 10%, #dcefff 0%, transparent 55%),
+        radial-gradient(900px 500px at 50% 120%, #ddfbe9 0%, transparent 60%),
+        #faf8ff;
+    }
+    .gk-card {
+      width: min(420px, 100%); background: #fff; border-radius: 20px; padding: 28px 24px 22px;
+      box-shadow: 0 14px 36px rgba(38, 32, 70, .16); text-align: center;
+    }
+    .gk-emoji { font-size: 3rem; line-height: 1; margin-bottom: 8px; }
+    .gk-card h1 { font-size: 1.35rem; font-weight: 900; margin-bottom: 6px; }
+    .gk-sub { color: #6b6490; margin-bottom: 18px; line-height: 1.45; }
+    .gk-card label { display: block; text-align: left; font-weight: 800; margin: 12px 0 6px; }
+    .gk-field { position: relative; }
+    .gk-card input[type="text"], .gk-card input[type="password"] {
+      width: 100%; font: inherit; font-size: 1.05rem; font-weight: 600; padding: 12px 14px;
+      border-radius: 14px; border: 2px solid #ece9fb; outline: none; color: #262046; background: #fff;
+    }
+    .gk-field input { padding-right: 52px !important; }
+    .gk-card input:focus { border-color: #7b5cff; box-shadow: 0 0 0 4px rgba(123, 92, 255, .15); }
+    .gk-eye {
+      position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: transparent;
+      font-size: 1.3rem; cursor: pointer; padding: 6px 8px; border-radius: 10px;
+    }
+    .gk-check { display: flex !important; align-items: center; gap: 10px; font-weight: 700 !important; cursor: pointer; }
+    .gk-check input { width: 20px; height: 20px; accent-color: #22c06b; }
+    .gk-btn {
+      width: 100%; margin-top: 18px; font: inherit; font-size: 1.15rem; font-weight: 900; color: #fff; cursor: pointer;
+      border: 0; border-radius: 999px; padding: 15px 20px; background: linear-gradient(135deg, #7b5cff, #ff5ea3);
+      box-shadow: 0 6px 0 rgba(0, 0, 0, .08);
+    }
+    .gk-btn:disabled { opacity: .7; cursor: wait; }
+    #gk-msg { min-height: 24px; margin-top: 12px; font-weight: 800; color: #b4232a; }
+    #gk-msg.ok { color: #0f7a40; }
+    .gk-note { margin-top: 6px; font-size: .82rem; color: #6b6490; line-height: 1.4; }
+  </style>
+</head>
+<body>
+  <main id="gk-login">
+    <form class="gk-card" id="gk-form" autocomplete="on" novalidate>
+      <div class="gk-emoji" aria-hidden="true">🔒</div>
+      <h1>Petualangan Keluarga GovAIKU</h1>
+      <p class="gk-sub">Masukkan username &amp; password keluarga untuk mulai bermain.</p>
+
+      <label for="gk-user">Username</label>
+      <input type="text" id="gk-user" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="64" required />
+
+      <label for="gk-pass">Password</label>
+      <div class="gk-field">
+        <input type="password" id="gk-pass" name="password" autocomplete="current-password" maxlength="200" required />
+        <button type="button" class="gk-eye" id="gk-eye" aria-label="Tampilkan password" title="Tampilkan / sembunyikan password">👁️</button>
+      </div>
+
+      <label class="gk-check" for="gk-remember"><input type="checkbox" id="gk-remember" /> Ingat di perangkat ini</label>
+
+      <button type="submit" class="gk-btn" id="gk-btn">Masuk ▶️</button>
+      <p id="gk-msg" role="alert" aria-live="assertive"></p>
+      <p class="gk-note">Khusus keluarga. Isi game terkunci (terenkripsi) dan baru bisa dibuka setelah login.
+        Centang "Ingat" hanya di perangkat milik keluarga sendiri.</p>
+    </form>
+    <noscript><p style="text-align:center;margin-top:16px;font-weight:800">Aktifkan JavaScript untuk membuka game.</p></noscript>
+  </main>
+
+  <script>
+  (function () {
+    "use strict";
+    var CFG = {"v":1,"iter":600000,"salt":"VMMEm9Lr3NWTE+xUalCJlw==","slots":[{"iv":"VSTQgtwPp8JSFfpT","ct":"oQZc/Z5oWGfjKrxFpXKkISCEenH/n9hypNMv8/kwT6kSvdtHgmRVWigBMcu6rC0j"}],"ver":"16392553795e"};
+    var KEY = "gk_key_v1";
+    var $ = function (id) { return document.getElementById(id); };
+    var form = $("gk-form"), btn = $("gk-btn"), user = $("gk-user"), pass = $("gk-pass"), remember = $("gk-remember");
+    var busy = false, binPromise = null;
+
+    function msg(text, ok) { var m = $("gk-msg"); m.textContent = text || ""; m.className = ok ? "ok" : ""; }
+    function b64d(s) { var bin = atob(s), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+    function b64e(u) { var s = ""; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
+    function stored() { try { return localStorage.getItem(KEY) || sessionStorage.getItem(KEY); } catch (e) { return null; } }
+    function forget() { try { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); } catch (e) { /* abaikan */ } }
+    function save(dek, persist) {
+      try { forget(); (persist ? localStorage : sessionStorage).setItem(KEY, b64e(dek)); } catch (e) { /* mode privat: abaikan */ }
+    }
+    function fail(code) { var e = new Error(code); e.code = code; return e; }
+
+    function getBin() {
+      if (!binPromise) {
+        binPromise = fetch("app.bin?v=" + CFG.ver, { cache: "no-cache" }).then(function (r) {
+          if (!r.ok) throw fail("network");
+          return r.arrayBuffer();
+        }).catch(function (e) { binPromise = null; throw e.code ? e : fail("network"); });
+      }
+      return binPromise;
+    }
+
+    /** username + password → kunci game (32 byte), atau null bila salah */
+    async function unlock(u, p) {
+      var secret = new TextEncoder().encode(u.trim().toLowerCase().normalize("NFC") + "\u0000" + p.normalize("NFC"));
+      var base = await crypto.subtle.importKey("raw", secret, "PBKDF2", false, ["deriveKey"]);
+      var kek = await crypto.subtle.deriveKey(
+        { name: "PBKDF2", salt: b64d(CFG.salt), iterations: CFG.iter, hash: "SHA-256" },
+        base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]
+      );
+      for (var i = 0; i < CFG.slots.length; i++) {
+        try {
+          var raw = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64d(CFG.slots[i].iv) }, kek, b64d(CFG.slots[i].ct));
+          return new Uint8Array(raw);
+        } catch (e) { /* bukan slot ini */ }
+      }
+      return null;
+    }
+
+    async function openApp(dek) {
+      if (typeof DecompressionStream === "undefined") throw fail("old-browser");
+      var buf = new Uint8Array(await getBin());
+      var key = await crypto.subtle.importKey("raw", dek, "AES-GCM", false, ["decrypt"]);
+      var gz;
+      try { gz = await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(0, 12) }, key, buf.slice(12)); }
+      catch (e) { throw fail("mismatch"); }
+      var stream = new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"));
+      start(JSON.parse(await new Response(stream).text()));
+    }
+
+    function start(app) {
+      window.__GK_LOGOUT__ = function () { forget(); location.replace(location.pathname); };
+      document.title = app.title;
+      var st = document.createElement("style");
+      st.textContent = app.css;
+      var old = $("gk-style");
+      if (old) old.remove();
+      document.head.appendChild(st);
+      document.body.innerHTML = app.body;
+      var sc = document.createElement("script");
+      sc.type = "module";
+      sc.src = URL.createObjectURL(new Blob([app.js], { type: "text/javascript" }));
+      document.body.appendChild(sc);
+    }
+
+    function explain(e) {
+      var code = e && e.code;
+      if (code === "mismatch") {
+        msg("Ada versi baru game. Memuat ulang halaman…", true);
+        setTimeout(function () { location.replace(location.pathname + "?r=" + Date.now()); }, 1500);
+      } else if (code === "old-browser") {
+        msg("Browser ini terlalu lama. Perbarui Chrome / Safari / Edge lalu coba lagi.");
+      } else if (code === "network") {
+        msg("Gagal memuat game. Periksa koneksi internet lalu coba lagi.");
+      } else {
+        msg("Terjadi kesalahan saat membuka game. Muat ulang halaman lalu coba lagi.");
+        if (window.console) console.error(e);
+      }
+    }
+
+    function setBusy(on, label) {
+      busy = on;
+      btn.disabled = on;
+      btn.textContent = label || "Masuk ▶️";
+    }
+
+    $("gk-eye").addEventListener("click", function () {
+      var show = pass.type === "password";
+      pass.type = show ? "text" : "password";
+      this.textContent = show ? "🙈" : "👁️";
+      this.setAttribute("aria-label", show ? "Sembunyikan password" : "Tampilkan password");
+    });
+
+    form.addEventListener("submit", async function (ev) {
+      ev.preventDefault();
+      if (busy) return;
+      if (!user.value.trim() || !pass.value) { msg("Isi username dan password dulu ya."); return; }
+      setBusy(true, "Memeriksa… ⏳");
+      msg("");
+      try {
+        var dek = await unlock(user.value, pass.value);
+        if (!dek) {
+          msg("Username atau password salah. Coba lagi ya.");
+          pass.select();
+          setBusy(false);
+          return;
+        }
+        setBusy(true, "Membuka game… 🎮");
+        await openApp(dek);
+        save(dek, remember.checked);
+      } catch (e) {
+        explain(e);
+        setBusy(false);
+      }
+    });
+
+    async function boot() {
+      if (!window.crypto || !crypto.subtle) {
+        msg("Halaman ini harus dibuka lewat alamat https:// agar bisa login.");
+        btn.disabled = true;
+        return;
+      }
+      var k = stored();
+      getBin().catch(function () { /* dicoba lagi saat login */ });
+      if (!k) { user.focus(); return; }
+      setBusy(true, "Membuka game… 🎮");
+      try {
+        await openApp(b64d(k));
+      } catch (e) {
+        if (e && e.code === "mismatch") { forget(); msg("Ada versi baru game — silakan login lagi."); }
+        else explain(e);
+        setBusy(false);
+      }
+    }
+    boot();
+  })();
+  </script>
+</body>
+</html>
